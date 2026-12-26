@@ -9,6 +9,12 @@ cd "$ROOT_DIR"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Expected a three-part release version.' >&2; exit 1; }
 COMMIT="$(git rev-parse HEAD)"
+# Set both to produce a Developer ID signed and notarised app; set neither for ad-hoc.
+SIGNING_IDENTITY="${SIMPLE_DIALLER_SIGNING_IDENTITY:-}"
+NOTARY_PROFILE="${SIMPLE_DIALLER_NOTARY_PROFILE:-}"
+if [[ -n "$SIGNING_IDENTITY" && -z "$NOTARY_PROFILE" ]] || [[ -z "$SIGNING_IDENTITY" && -n "$NOTARY_PROFILE" ]]; then
+    echo 'Set both SIMPLE_DIALLER_SIGNING_IDENTITY and SIMPLE_DIALLER_NOTARY_PROFILE, or neither.' >&2; exit 1
+fi
 OUTPUT="${SIMPLE_DIALLER_RELEASE_DIR:-$HOME/Library/Developer/SimpleDialler/releases/$VERSION}"
 mkdir -p "$OUTPUT"
 OUTPUT="$(cd "$OUTPUT" && pwd)"
@@ -52,14 +58,30 @@ fi
 } >> "$SOURCE/RELEASE-SOURCE.txt"
 cp "$SOURCE/RELEASE-SOURCE.txt" "$APP/Contents/Resources/RELEASE-SOURCE.txt"
 xattr -cr "$APP"
-codesign --force --sign - --identifier com.andybridson.simple-dialler "$APP"
-codesign --verify --deep --strict "$APP"
+if [[ -n "$SIGNING_IDENTITY" ]]; then
+    # The hardened runtime blocks the microphone unless the app has the audio-input entitlement.
+    codesign --force --sign "$SIGNING_IDENTITY" --options runtime --timestamp \
+        --entitlements "$SOURCE/Entitlements.plist" --identifier com.andybridson.simple-dialler "$APP"
+    codesign --verify --deep --strict "$APP"
+    ditto -c -k --norsrc --keepParent "$APP" "$STAGE/notarise.zip"
+    xcrun notarytool submit "$STAGE/notarise.zip" --keychain-profile "$NOTARY_PROFILE" --wait
+    # Stapling fails unless Apple accepted this exact build.
+    xcrun stapler staple "$APP"
+else
+    echo 'No signing identity set: this build is ad-hoc signed and not notarised.' >&2
+    codesign --force --sign - --identifier com.andybridson.simple-dialler "$APP"
+    codesign --verify --deep --strict "$APP"
+fi
 ZIP="Simple-Dialler-$VERSION-macOS-arm64.zip"
 TGZ="Simple-Dialler-$VERSION-source.tar.gz"
 ditto -c -k --norsrc --keepParent "$APP" "$STAGE/$ZIP"
 mkdir "$STAGE/extracted"
 ditto -x -k "$STAGE/$ZIP" "$STAGE/extracted"
 codesign --verify --deep --strict "$STAGE/extracted/Simple Dialler.app"
+if [[ -n "$SIGNING_IDENTITY" ]]; then
+    xcrun stapler validate "$STAGE/extracted/Simple Dialler.app"
+    spctl --assess --type execute --verbose=2 "$STAGE/extracted/Simple Dialler.app"
+fi
 # Build scripts generate icon resources deterministically; archive them with all
 # app source, notices, exact dependency inputs and both dependency build recipes.
 tar -czf "$STAGE/$TGZ" -C "$STAGE" "$SOURCE_NAME"

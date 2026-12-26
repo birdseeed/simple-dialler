@@ -35,7 +35,7 @@ The app uses UDP for SIP signalling and unencrypted RTP for call audio. It does 
 
 Download the Apple Silicon app ZIP from [GitHub Releases](https://github.com/birdseeed/simple-dialler/releases/latest), unzip it and move **Simple Dialler.app** to Applications. The matching complete source archive and SHA-256 checksums are on the same release.
 
-The app is ad-hoc signed and is not notarised by Apple. macOS may block the first launch; after trying to open it, use **System Settings → Privacy & Security → Open Anyway** if you choose to trust this download.
+The downloaded app is signed with a Developer ID certificate and notarised by Apple, so it opens without changing any security settings. If you are updating from version 1.2.0 or earlier, macOS may ask once for access to the saved SIP password and again for the microphone, because the app's signature has changed.
 
 ## Requirements
 
@@ -60,7 +60,7 @@ The script runs number/account validation, account-scoped history, callback-numb
 
 On first launch, the app checks for `~/Library/Zoiper5/Config.xml`. If it finds a compatible account, it imports only the SIP server and username. It ignores Zoiper's encrypted password and does not import call history or contact the provider as part of the import. You can review or change the account in **Settings…** from the menu-bar icon. Enter your SIP server, username and password, then choose **Save & connect**. For example, a Voipfone user may use `sip.voipfone.net` as the server. Use the account details supplied by your own provider. The password is saved in macOS Keychain; the server, username and local call history are saved in the app's preferences. Call history is not encrypted by this app. It is separate for each server/username combination and can be cleared from the main window.
 
-The app is ad-hoc signed and is not notarised by Apple. macOS may show a security prompt when you first open it.
+An app you build yourself is ad-hoc signed and is not notarised by Apple. Only the app on GitHub Releases is notarised.
 
 On first use, macOS asks for microphone access when you place or answer a call, or enable the local microphone check. The check sends input to a local discard sink, does not play it through the speakers, and stops when disabled, when Settings closes, or when a call arrives or starts. If access was denied, enable it under **System Settings → Privacy & Security → Microphone**. To start the app when you sign in, add it under **System Settings → General → Login Items**.
 
