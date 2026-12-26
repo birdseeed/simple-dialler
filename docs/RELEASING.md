@@ -1,6 +1,6 @@
 # Rebuilding and packaging a release
 
-Use an Apple Silicon Mac with macOS 27 or later and Xcode Command Line Tools. Build products and dependency downloads belong outside the Git repository. No Apple Developer account is required: the result is ad-hoc signed and is not notarised.
+Use an Apple Silicon Mac with macOS 27 or later and Xcode Command Line Tools. Build products and dependency downloads belong outside the Git repository. Rebuilding needs no Apple Developer account: the result is ad-hoc signed and is not notarised. Published releases are signed with a Developer ID certificate and notarised.
 
 ## Rebuild from the complete release source archive
 
@@ -23,10 +23,14 @@ To modify and relink the libraries, edit the extracted dependency sources in the
 Commit the reviewed changes first. From a clean checkout run:
 
 ```sh
+SIMPLE_DIALLER_SIGNING_IDENTITY="Developer ID Application: NAME (TEAMID)" \
+SIMPLE_DIALLER_NOTARY_PROFILE=PROFILE \
 ./scripts/package-release.sh
 ```
 
-The script archives the exact app commit, rebuilds dependencies from pinned sources, runs the app's offline tests, verifies that it is self-contained and arm64, includes licences and commit provenance, ad-hoc signs it, creates a ZIP and checks its signature again after extraction. It also creates a corresponding-source tarball with the full app source, dependency source tarballs, patch, build recipes and notices, plus `SHA256SUMS` for both assets. By default output is in `~/Library/Developer/SimpleDialler/releases/VERSION`; override with `SIMPLE_DIALLER_RELEASE_DIR`. It refuses to overwrite existing release assets. For the documented optional Homebrew OpenSSL build, set `SIMPLE_DIALLER_SSL_PREFIX` as above when invoking the packaging script.
+The profile is a keychain profile made with `xcrun notarytool store-credentials`. With both variables set, the script signs with the hardened runtime and the microphone entitlement in `Entitlements.plist`, has Apple notarise the app, staples the ticket and checks the extracted ZIP with Gatekeeper. With neither set, it makes an ad-hoc signed package for local use; do not publish that one.
+
+The script archives the exact app commit, rebuilds dependencies from pinned sources, runs the app's offline tests, verifies that it is self-contained and arm64, includes licences and commit provenance, signs it, creates a ZIP and checks its signature again after extraction. It also creates a corresponding-source tarball with the full app source, dependency source tarballs, patch, build recipes and notices, plus `SHA256SUMS` for both assets. By default output is in `~/Library/Developer/SimpleDialler/releases/VERSION`; override with `SIMPLE_DIALLER_RELEASE_DIR`. It refuses to overwrite existing release assets. For the documented optional Homebrew OpenSSL build, set `SIMPLE_DIALLER_SSL_PREFIX` as above when invoking the packaging script.
 
 Publish the app ZIP, matching source tarball and `SHA256SUMS` together on the same GitHub release. The source snapshot records the exact commit in `RELEASE-SOURCE.txt`, also embedded in the app. Packaging does not install, launch, tag, push or upload anything. Perform any live call testing separately with the account owner's authorisation.
 
